@@ -31,7 +31,7 @@ Whatever the request, five rules always apply:
 2. **Check fit before recommending it.** For a new multi-account network, Cloud WAN is the default recommendation. For an existing Transit Gateway network, recommend migrating only when a real trigger exists — see [When to use Cloud WAN](#when-to-use-cloud-wan).
 3. **Never invent policy syntax.** If you are unsure whether a field, action, or match condition exists, say so and point at the [policy reference](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-change-sets.html) rather than guessing. Cloud WAN validates policy server-side and a wrong field is a hard failure, not a warning.
 4. **Go to the source first, then review against it.** This is how rule 3 is kept. The [`policy/`](./policy/) pages and the [AWS Cloud WAN documentation](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policies-json.html) are authoritative for what each part of the document can express, its real field names, and its constraints — this file routes to them and does not replace them. Read up on each array before you write it, and read again to check what you produced. Never build an array from memory alone: if the pages are unreachable use the documentation and say so, and if neither is reachable hand back the design without a policy document — see [when a source is unreachable](#when-a-source-is-unreachable).
-5. **The authoritative gate is Cloud WAN itself.** Creating a policy version produces a change set you must explicitly execute, so it is a real dry run against the actual state of the network. No offline check substitutes for it.
+5. **The authoritative gate is Cloud WAN itself.** Creating a policy version produces a change set you must explicitly execute, and Policy Dry Run predicts the routes that version produces against the actual state of the network. No offline check substitutes for either.
 
 ## Telling the two halves apart
 
@@ -55,7 +55,7 @@ The key mental shift: with Transit Gateway you assemble a global network out of 
 Two things follow from the policy-driven model and are worth stating to users up front:
 
 - **The policy is the system.** Changes are made by creating a new **policy version**, not by mutating resources one at a time. This gives you review and rollback, and it means "what is my network?" has a single, diffable answer.
-- **Policy changes are staged, not immediate.** Creating a policy version generates a **change set** that Cloud WAN validates and that you then explicitly deploy. Nothing changes until you execute it. This is the closest thing Cloud WAN has to a dry run, and it is the right way to validate a generated policy.
+- **Policy changes are staged, not immediate.** Creating a policy version generates a **change set** that Cloud WAN validates and that you then explicitly deploy. Nothing changes until you execute it. Before you do, **Policy Dry Run** predicts the routes the version produces in every segment and network function group and marks each as added, removed, updated or unchanged. The change set says which resources change; the Dry Run says how routing changes. Together they are the right way to validate a generated policy.
 
 ---
 
@@ -206,7 +206,7 @@ A repeatable design workflow:
 6. **Write the attachment policies** so attachments self-associate. Prefer a tag-driven rule (`association-method: tag`, `tag-value-of-key: <key>`) over a long list of constants, and add explicit rules for hybrid attachment types and for inspection VPCs (`add-to-network-function-group`).
 7. **Add routing policies only where a real requirement exists.** They are the sharpest tool here and the easiest to get subtly wrong. Check the design against *Constraints that bite* — especially "not supported for NFGs" and "VPC attachments cannot modify BGP attributes".
 8. **Plan the hybrid edge.** Which attachment type (VPN / Direct Connect gateway / Connect), which segment it lands in, what it advertises, and what it should receive. Summarization and community-based filtering both live here.
-9. **Deploy as a policy version and read the change set** before executing. Treat the change set as the review artifact.
+9. **Deploy as a policy version, read the change set and run a Dry Run** before executing. Treat the Dry Run route changes as the review artifact; the change set lists resources, not routes.
 10. **Validate against the post-policy routing state**, using `get-network-routes` rather than `list-core-network-routing-information`.
 
 ---
@@ -238,8 +238,11 @@ Where to find what:
   routing policies are applied. Use `get-network-routes` to prove a filter, summarization,
   or path preference took effect. To prove the path a flow actually took (segment, edge,
   network function group), use Cloud WAN Flow Logs, which every CloudFormation pattern turns on.
-- **The change-set dry run.** Creating a policy version validates it server-side and
-  changes nothing until executed. For anything going near a real network, recommend it.
+- **The change set and Policy Dry Run.** Creating a policy version validates it server-side and
+  changes nothing until executed; a Dry Run on that version then shows which routes it adds,
+  removes or changes. For anything going near a real network, recommend both. For a person
+  reviewing the change, the Dry Run impact summary from AWS Ops Agent for networking (in
+  preview) in the console is the quickest read.
 
 ---
 
@@ -496,7 +499,7 @@ document as usual, with a factual note stating which sources went into it:
 
 Name each page you could not reach and the arrays it affects. Keep it factual: the point is
 to say which of the recommended sources went into the document, not to cast doubt on the one
-you did use. The [change set](#4-validate) remains the authoritative check, as for any policy.
+you did use. The [change set and Dry Run](#4-validate) remain the authoritative check, as for any policy.
 
 **Neither source.** You have no reference for field names, so **do not emit a policy
 document.** Hand back everything this file does support — the segmentation and design, the
@@ -572,6 +575,12 @@ misbehave, which is why they are worth a second pass.
       reach `AVAILABLE` and never associate — the most common way a valid policy moves no
       traffic
 
+- [ ] If the user needs a routing preview, the design avoids what [Policy Dry
+      Run cannot model](./policy/README.md#what-dry-run-does-not-cover):
+      `associate-routing-policy` edge-pair associations, 1:1 NAT, a Route 53 Global Resolver,
+      or an SSE connect attachment. Any of these makes the Dry Run `FAILED`; the policy
+      still deploys, without a preview
+
 **Did you check the right thing afterwards?**
 
 - [ ] Verification uses `get-network-routes`, **not**
@@ -581,33 +590,71 @@ misbehave, which is why they are worth a second pass.
 ## 4. Validate
 
 Cloud WAN validates a policy when you create a **policy version**, and produces a **change
-set** you must explicitly execute. Nothing changes until you do, which makes this a genuine
-dry run and the authoritative check — it knows the current state of the network, which no
-offline tool does.
+set** you must explicitly execute. Nothing changes until you do. Once the change set is
+`READY_TO_EXECUTE`, **Policy Dry Run** predicts the routes the version produces in every
+segment and network function group at every edge location, against the current state of the
+network, and compares them with the routes in effect today. The change set says which
+resources change; the Dry Run says how routing changes. Together they are the authoritative
+check, because they know the state of the network and no offline tool does.
 
 ```bash
 aws networkmanager put-core-network-policy \
   --core-network-id <id> \
   --policy-document file://my-policy.json
+
+aws networkmanager start-core-network-policy-dry-run \
+  --core-network-id <id> \
+  --policy-version-id <version>
 ```
 
 **This step belongs to the user — hand it over as an explicit recommendation, not a
-footnote.** Give them the exact command, tell them to review the change set Cloud WAN
-generates before executing it, and to send back the validation error if the policy is
-rejected. Say plainly that your offline checks are not a substitute for this step. Two
-things they should know before running it:
+footnote.** Give them the exact commands, point them to
+[Validating a policy](./policy/README.md#validating-a-policy) for the full sequence, and tell them what to read in
+the results:
 
-- The command needs an existing core network (`--core-network-id`). On an existing
-  **non-production** core network, creating a policy version is safe: nothing changes
-  until the change set is executed.
+- **`REMOVED` routes** in any table production depends on, and **overlapping routes**
+  (`IsOverlappingRoute`), whose outcome Dry Run cannot predict. Both are reasons not to
+  execute until they are explained.
+- **`UPDATED` routes**, compared against the same table in `get-network-routes`, since the
+  result carries only the predicted route.
+- **A `FAILED` Dry Run** means no preview, not a bad policy: `DryRunFailureReason` names the
+  unsupported configuration (see the [checklist](#3-constraint-checklist)).
+
+Recommend one way to review, matched to who decides:
+
+- **A person reviewing the change:** the Dry Run impact summary in the AWS Network Manager
+  console, generated by AWS Ops Agent for networking (in preview), then the routes it points
+  to. Tell them that generating it connects an Agent Space that cannot be deleted afterwards.
+- **A pipeline deciding go or no-go:** the Dry Run API and a gate on the route list. Dry Run
+  never blocks execution, so the pipeline is what holds the change. Point them to
+  [`guidance/policy_change_validation.md`](./guidance/policy_change_validation.md) for the
+  stages, the gate rules and when to stop for a person.
+
+Ask them to send back the validation error if the policy is rejected, or the Dry Run routes
+if the result surprises them. Say plainly that your offline checks are not a substitute for
+this step. Things they should know before running it:
+
+- The commands need an existing core network (`--core-network-id`), and only its owner can
+  run a Dry Run. On an existing **non-production** core network, creating a policy version
+  and running a Dry Run are safe: nothing changes until the change set is executed.
 - If no core network exists yet, testing means creating a global network and a core
   network with this policy as its first version — which deploys Core Network Edges that
   bill hourly. Recommend a non-production account and cleanup when finished; the
   [`infra/`](./infra/) pattern recommended in [step 5](#5-choosing-infrastructure) is the
   packaged way to do exactly that.
+- A Dry Run is a snapshot. If time has passed or the network has changed, start a new one
+  before executing.
+- The CloudFormation and Terraform patterns execute the change set as part of the
+  deployment and do not run a Dry Run. To preview a change on a deployed pattern, put the
+  document with the CLI first and run the Dry Run on that version. Deploying it through the
+  pattern afterwards creates and executes a new version from the same document, not the one
+  you checked, so the preview holds only if the document and the network are unchanged; a
+  pipeline that executes the checked version itself avoids the gap, as
+  [`guidance/policy_change_validation.md`](./guidance/policy_change_validation.md#who-deploys-the-pipeline-or-your-iac-tool)
+  explains.
 
-Review the change set, then execute it — for anything destined for a real network this
-step is not optional.
+Review the change set and the Dry Run, then execute — for anything destined for a real
+network this step is not optional. Verify the result with `get-network-routes`.
 
 If the policy is rejected, the error names the offending part of the document. Work back from
 it to the checklist above rather than guessing.
@@ -802,7 +849,7 @@ likelihood:
 
 Report the finding in standard networking terms, name the policy section it lives in, and
 propose the fix as a **minimal diff** — then recommend re-validating through the
-change-set workflow in [step 4](#4-validate), which the user runs.
+change-set and Dry Run workflow in [step 4](#4-validate), which the user runs.
 
 ### "How can this policy also do X?"
 
@@ -861,7 +908,7 @@ pod CIDRs inbound before they reach the segment. Assemble it from
 [`5-service_insertion.md`](./policy/5-service_insertion.md) and
 [`9-attachment_routing_policy_rules.md`](./policy/9-attachment_routing_policy_rules.md) in
 that order, deploy against [`2-inspection`](./infra/2-inspection/), and validate with the
-change-set workflow in [`policy/README.md`](./policy/README.md#validating-a-policy).
+change-set and Dry Run workflow in [`policy/README.md`](./policy/README.md#validating-a-policy).
 
 **Hand back.** The policy, the pattern to deploy against, appliance mode as a
 prerequisite, the label `vpcAttachments` to apply to the spoke attachments, the note that
@@ -879,6 +926,7 @@ ECMP left at defaults).
 | Control plane / home Region | `us-west-2` |
 | Console | AWS Network Manager |
 | Policy format | declarative JSON, versioned, change-set gated |
+| Routing preview | Policy Dry Run, on a version whose change set is `READY_TO_EXECUTE`; read-only, never blocks deployment |
 | Policy version used by this repository's patterns | `2026.10` |
 | Regional router | Core Network Edge (CNE), one per `edge-location` |
 | Inter-CNE routing | automatic full mesh, e-BGP |
@@ -904,6 +952,7 @@ ECMP left at defaults).
 - AWS Networking Best Practices — connectivity within AWS (positioning, when to use, migration from TGW, combining services): https://aws.github.io/aws-networking-best-practices/connectivity/within-aws/
 - Core network policies and change sets: https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-change-sets.html
 - Policy versions and deployment: https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-create-policy-version.html
+- Policy Dry Run: https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-dry-run.html
 - Service insertion (incl. considerations): https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-service-insertion.html
 - Routing policies (incl. key considerations): https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-routing-policies.html
 - Create a routing policy and rule: https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-route-policy.html

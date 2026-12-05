@@ -47,7 +47,7 @@ Before any of them, an agent using the policy-generator capability can check the
 
 > **Infrastructure as code skips the first two checks.** The CloudFormation and Terraform core network resources execute the change set as part of the deployment, with no pause to read it and no Dry Run. Run both through the API before the deploy, by hand or as a pipeline stage.
 
-[Validating a policy change before deployment](../guidance/policy_change_validation.md) walks through the three checks with the CLI: the commands and their output, reading the changed routes riskiest first, the console impact summary for a person reviewing the change, and gate rules for a pipeline that deploys through infrastructure as code.
+[Automating policy changes safely](../guidance/policy_change_validation.md) maps the three checks onto pipeline stages: the commands and their output, the gate rules each stage applies, when to stop for a person, why the pipeline rather than CloudFormation or Terraform should execute the version it checked, and where an agent such as the console impact summary from AWS Ops Agent for networking fits.
 
 ### What Dry Run does not cover
 
