@@ -1,6 +1,6 @@
 ---
 title: "AWS Cloud WAN network policy: what a core network policy document can express"
-description: "A capability reference for building an AWS Cloud WAN core network policy, mapping each part of your design to the JSON that implements it: segments, attachment policies, segment sharing, service insertion, static routes and routing policies. Includes how to validate a policy with a change set before it changes anything."
+description: "A capability reference for building an AWS Cloud WAN core network policy, mapping each part of your design to the JSON that implements it: segments, attachment policies, segment sharing, service insertion, static routes and routing policies. Includes how to validate a policy with its change set and Policy Dry Run before it changes anything."
 ---
 
 # AWS Cloud WAN Network Policy
@@ -35,14 +35,23 @@ For a guided workflow, use the [policy-generator capability in `SKILLS.md`](../S
 
 ## Validating a policy
 
-Use the policy-generator capability with an agent to validate or troubleshoot a policy. Give the agent the intended routing behavior, the policy document, the policy-version result, and post-policy route inspection. It can use this reference and the [constraint checklist](../SKILLS.md#3-constraint-checklist) to identify design and capability issues that are valid JSON but do not produce the intended routing behavior.
+Three checks answer three different questions. A change to a network that carries traffic needs all three, in this order:
 
-Then create a Cloud WAN policy version and review its change set:
+| Check | What it tells you | When it runs |
+|-------|-------------------|--------------|
+| Change set | Which Regions, segments, network function groups and attachment associations the version creates, modifies or deletes | When you create the policy version |
+| [Policy Dry Run](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-dry-run.html) | Which routes change, in every segment and network function group at every edge location | After the change set is ready, before you execute it |
+| `get-network-routes` | Which routes the core network actually installed | After the version is `LIVE` |
 
-```bash
-aws networkmanager put-core-network-policy \
-  --core-network-id <id> \
-  --policy-document file://my-policy.json
-```
+Before any of them, an agent using the policy-generator capability can check the document against this reference and the [constraint checklist](../SKILLS.md#3-constraint-checklist), which catches designs that are valid JSON but do not produce the intended routing behavior. Give it the intended routing behavior, the policy document, and the results of the three checks. The agent-driven [validation workflow](../SKILLS.md#4-validate) automates these steps; you can also run them by hand.
 
-Creating a policy version does not change the network until you execute its change set. Use the version result, the constraint checklist, and post-policy route inspection to diagnose unexpected behavior, such as an incorrect association, rule-order issue, unsupported attachment capability, or unintended route filter. You can perform these checks manually, but the agent-driven [validation workflow](../SKILLS.md#4-validate) is optimized to automate them.
+> **Infrastructure as code skips the first two checks.** The CloudFormation and Terraform core network resources execute the change set as part of the deployment, with no pause to read it and no Dry Run. Run both through the API before the deploy, by hand or as a pipeline stage.
+
+[Validating a policy change before deployment](../guidance/policy_change_validation.md) walks through the three checks with the CLI: the commands and their output, reading the changed routes riskiest first, the console impact summary for a person reviewing the change, and gate rules for a pipeline that deploys through infrastructure as code.
+
+### What Dry Run does not cover
+
+- **[Configurations it cannot model](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-dry-run.html#cloudwan-policy-dry-run-unsupported).** The Dry Run ends `FAILED` on a core network with an [SSE connect attachment](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-sse-attachment.html), [1:1 NAT](../infra/7-attachment_nat/README.md) routes or an associated Route 53 Global Resolver, and on a policy version that uses [edge location associations](./8-edge_location_associations.md).
+- **Changes made outside a policy version.** Attachments created or deleted, routes an attachment starts or stops advertising, and [routing-policy labels](./9-attachment_routing_policy_rules.md#changing-a-label-safely) change routing without a policy version, so no change set or Dry Run previews them.
+- **Accounts other than the owner.** Only the core network owner can run a Dry Run, with `networkmanager:StartCoreNetworkPolicyDryRun`, `networkmanager:ListCoreNetworkDryRunRoutes` and `networkmanager:GetCoreNetworkPolicy`. Accounts that share attachments into the core network through AWS RAM cannot run one or read its results.
+- **Reachability.** Dry Run reports routes; security groups, network ACLs and firewalls can still block a path it shows.
