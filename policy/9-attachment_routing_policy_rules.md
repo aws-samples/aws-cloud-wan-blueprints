@@ -141,4 +141,15 @@ An attachment can satisfy an `attachment-policies` rule and associate with its s
 
 [Apply the label before association](https://repost.aws/articles/AR-FsTwlLJTtuEBmBF4TjSOw/applying-aws-cloud-wan-routing-policy-labels-to-cross-account-attachments-at-creation-time) by either deferring segment association with a centrally protected validation tag until automation sets the label, or by requiring attachment acceptance and assigning the label before accepting the attachment.
 
-> **Treat a routing-policy label as routing control.** Changing or removing it can change the policies associated with the attachment. Grant the label API only to the operators who should make that change, and verify the resulting post-policy routing state.
+## Changing a label safely
+
+A routing-policy label lives on the attachment, not in the policy document. `put-attachment-routing-policy-label` and `remove-attachment-routing-policy-label` take effect at once under the `LIVE` policy and create no policy version, so neither a change set nor a [Policy Dry Run](../guidance/policy_change_validation.md) shows what they do to routing.
+
+> **Treat the label API as routing control.** Changing or removing a label can change every policy associated with the attachment. Grant the two label calls only to the operators who may change routing, and put label changes through their own approval path.
+
+| Change | How to make it safely |
+|--------|-----------------------|
+| Relabel or unlabel an attachment that is already routing | Read the `LIVE` rules that match the old label and the new one, so you know which policies come off and which go on. Change the label, then verify the attachment's segment with `get-network-routes` |
+| Introduce a new label together with a policy version that adds its rules | 1. Apply the label while no `LIVE` rule matches it, which changes nothing yet. 2. Create the policy version and run the Dry Run. 3. Execute the change set |
+
+The order in the second row matters because a Dry Run sees only the labels attachments already carry: label the attachment after the Dry Run and the prediction leaves it out.

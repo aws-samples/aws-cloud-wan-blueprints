@@ -59,6 +59,8 @@ If you select to build your own policy, two things about a pattern may then need
 
 > Swapping the policy on a running core network is an in-place operation. You do not tear down attachments to change segments, routing, or inspection insertion.
 
+A pattern's CloudFormation and Terraform core network resources execute the new policy as part of the deployment, without pausing for review or running a Dry Run. On a pattern that is already deployed, preview a change first: create a policy version from the same document with the CLI, review its change set and Policy Dry Run as described in [Validating a policy change before deployment](../guidance/policy_change_validation.md), and then deploy it through the pattern.
+
 ### Regions
 
 Every `baseline.json` declares **`us-east-1` and `eu-west-1`** as its `edge-locations`, so every core network gets the same two Core Network Edges. Segments are global and pick them up automatically, unless a segment scopes itself with its own `edge-locations`.

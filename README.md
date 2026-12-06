@@ -78,7 +78,7 @@ any staged deployment steps, your assumptions, and a validation plan.
 
 **3. Review the result.** The agent should return a complete policy — every referenced segment, network function group, and route-control object defined; attachment tags matching the selected infrastructure; and Region, prefix-list, and staged-policy prerequisites made explicit.
 
-**4. Validate the policy against Cloud WAN console or APIs, not just locally.** Create a policy version and review the change set Cloud WAN generates before executing it — that is the authoritative, state-aware validation. See [Validating a policy](./policy/README.md#validating-a-policy).
+**4. Validate the policy against Cloud WAN console or APIs, not just locally.** Create a policy version, review the change set Cloud WAN generates, and run a Policy Dry Run to see which routes it adds, removes or changes before executing it — that is the authoritative, state-aware validation. See [Validating a policy](./policy/README.md#validating-a-policy).
 
 **5. Deploy and test.** Point the recommended `infra/` pattern at the generated policy (see [Deploying a policy of your own](./infra/README.md#deploying-a-policy-of-your-own)) and verify the resulting routes and paths, not just attachment status.
 
@@ -113,7 +113,7 @@ These are the constructs the blueprints compose — deliberately just enough voc
 | **Routing policies** | Fine-grained route filtering, summarization, and path preference for advanced scenarios. See [routing policies](./policy/7-routing_policies.md) and [attachment routing-policy rules](./policy/9-attachment_routing_policy_rules.md). |
 | **Flow Logs** | A record of each flow where it enters and leaves the core network, with the segments, Regions and network function groups on its path: the path traffic actually took, where routing tables show only the paths it could take. Not part of the policy; it can be configured at the core network, core network edge, or attachment level. See [Flow Logs](./infra/README.md#flow-logs). |
 
-Cloud WAN's management plane lives in its home Region (`us-west-2`), and policy changes are staged as versioned change sets you review before executing. This table is not exhaustive — [`policy/README.md`](./policy/README.md) maps everything a policy can express, including static routes and edge-location associations — and for the authoritative detail of each construct, see the [AWS Cloud WAN documentation](https://docs.aws.amazon.com/network-manager/latest/cloudwan/what-is-cloudwan.html).
+Cloud WAN's management plane lives in its home Region (`us-west-2`), and policy changes are staged as versioned change sets you review, and preview with Policy Dry Run, before executing. This table is not exhaustive — [`policy/README.md`](./policy/README.md) maps everything a policy can express, including static routes and edge-location associations — and for the authoritative detail of each construct, see the [AWS Cloud WAN documentation](https://docs.aws.amazon.com/network-manager/latest/cloudwan/what-is-cloudwan.html).
 
 ## Prerequisites
 

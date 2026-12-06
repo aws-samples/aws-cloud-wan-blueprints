@@ -50,7 +50,7 @@ For each step:
 
 1. **Snapshot** every segment and edge location: `get-network-routes` for the routes each CNE installs, `list-core-network-routing-information` for their attributes (communities, MED).
 2. **Prepare on the current version.** For `2026.10`, a tie candidate is a prefix that originates in more than one Region (attached or advertised in each) and reaches a CNE with equal local preference and AS path length. Find candidates from where prefixes originate, then confirm each one in the routing information base. Deploy the pins as their own policy version and confirm them before you touch `version`.
-3. **Change only `version`**, then [create the policy version and read its change set](./README.md#validating-a-policy) before executing it; nothing changes until you do.
+3. **Change only `version`**, then [create the policy version, read its change set and run a Dry Run](../guidance/policy_change_validation.md) before executing it; nothing changes until you do.
 4. **Compare against the snapshot.** After `2025.11`, installed routes should not change; communities appear in the routing information base. After `2026.10`, every cross-Region route carries a default MED, and only tied destinations you did not pin should change next hop. Investigate anything else, and leave the core network on the new version for at least one normal change cycle before the next step.
 
 ## `core-network-configuration`

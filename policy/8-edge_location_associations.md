@@ -9,6 +9,8 @@ Use the [`associate-routing-policy`](https://docs.aws.amazon.com/network-manager
 
 > **Each associated policy is unidirectional.** It acts on only one flow across the pair; use a policy in the reverse direction to govern both.
 
+> **Policy Dry Run cannot preview a version that uses this action.** Its Dry Run ends `FAILED` and returns no routes for any segment, not only for the associated pair. The version still deploys, so verify the two edge locations with `get-network-routes` once it is `LIVE`. Routing policies associated with [attachments](./9-attachment_routing_policy_rules.md) or [segment shares](./4-segment_sharing.md#routing-policy-names) are previewed normally. See [What Dry Run does not cover](./README.md#what-dry-run-does-not-cover).
+
 Each name in the association must be defined in [`routing-policies`](./7-routing_policies.md). An `associate-routing-policy` entry has these fields:
 
 | Item | What it sets | Required | Default |
