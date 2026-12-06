@@ -13,10 +13,11 @@ variable "identifier" {
 # AWS Regions
 variable "aws_regions" {
   type        = map(string)
-  description = "AWS Regions to create the environment. nvirginia and ireland must match the edge-locations in the policy document."
+  description = "AWS Regions to create the environment. nvirginia and ireland must match the edge-locations in the policy document; oregon is AWS Cloud WAN's home Region, where the core network's flow logs are created."
   default = {
     nvirginia = "us-east-1"
     ireland   = "eu-west-1"
+    oregon    = "us-west-2"
   }
 }
 
@@ -28,8 +29,7 @@ variable "policy_document" {
 }
 
 # ---------- HYBRID SUB-TYPES: each is independently optional ----------
-# Set a sub-type to null (the default) to skip it. Their prerequisites differ a lot, so
-# enable only the ones you can actually test - see the pattern README.
+# Set a sub-type to null (the default) to skip it. Their prerequisites differ a lot, so enable only the ones you can actually test - see the pattern README.
 
 # Site-to-Site VPN
 variable "site_to_site_vpn" {

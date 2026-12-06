@@ -129,12 +129,9 @@ Changing the scheme? [`3-attachment_policies.md`](../policy/3-attachment_policie
 | Core network edge | `CoreNetworkEdge` | The attachments in one Region |
 | Attachment | `CoreNetworkAttachment` | One attachment |
 
-**Every pattern enables flow logs at core network level**, as part of the core network stack, publishing to a CloudWatch Logs log group. This is a blueprint decision, not a best practice: one subscription gives visibility across the whole network with nothing to configure per Region or per attachment. For another level or another destination, see the [Flow Logs documentation](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cwan-flow-logs.html).
-
-> [!NOTE]
-> **Flow logs are not in the Terraform implementations yet.** Neither the `aws` nor the `awscc` Terraform provider supports flow logs on a core network, so the Terraform implementations deploy every pattern without them. They will be added as soon as either provider supports them.
+**Every pattern enables flow logs at core network level**, with the core network, publishing to a CloudWatch Logs log group. This is a blueprint decision, not a best practice: one subscription gives visibility across the whole network with nothing to configure per Region or per attachment. For another level or another destination, see the [Flow Logs documentation](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cwan-flow-logs.html).
 
 - **Subscriptions are created from `us-west-2` only**, Cloud WAN's home Region, whichever edge locations the policy declares.
 - **The 1:1 NAT fields are not in the default format.** [`7-attachment_nat`](./7-attachment_nat/README.md#flow-log-format) sets a custom format to record them.
 
-> **Wait for the core network to be `AVAILABLE` before creating attachments.** Creating a subscription moves the core network to `UPDATING`, and attachments created meanwhile fail with `Core network state is invalid`. The patterns wait on the core network state, not on the flow log status, which can stay `PROVISIONING` for a while.
+> **Wait for the core network to be `AVAILABLE` before creating attachments.** Creating a subscription moves the core network to `UPDATING`, and attachments created meanwhile fail with `Core network state is invalid`. The patterns wait on the core network state, not on the flow log status, which can stay `PROVISIONING` for a while: the CloudFormation Makefiles in their `wait-cloudwan` target, by polling it with the AWS CLI before any attachment is created. Terraform avoids the wait by creating the flow log last, after every attachment.

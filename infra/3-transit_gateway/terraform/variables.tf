@@ -11,16 +11,13 @@ variable "identifier" {
 }
 
 # AWS Regions
-#
-# This pattern deploys two Regions. To add a third, add a provider alias in
-# providers.tf, VPC and Transit Gateway module blocks in main.tf, and the Region to
-# edge-locations in your policy document. See infra/README.md.
 variable "aws_regions" {
   type        = map(string)
-  description = "AWS Regions to create the environment. Must match the edge-locations in the policy document."
+  description = "AWS Regions to create the environment. nvirginia and ireland must match the edge-locations in the policy document; oregon is AWS Cloud WAN's home Region, where the core network's flow logs are created."
   default = {
     nvirginia = "us-east-1"
     ireland   = "eu-west-1"
+    oregon    = "us-west-2"
   }
 }
 
@@ -32,10 +29,6 @@ variable "policy_document" {
 }
 
 # Transit Gateway ASNs
-#
-# These MUST NOT overlap the core network's asn-ranges (64520-64525 in the baseline).
-# A Transit Gateway and a Core Network Edge sharing an ASN breaks BGP path selection in
-# ways that look like intermittent blackholing.
 variable "transit_gateway_asns" {
   type        = map(number)
   description = "Amazon-side ASN for the Transit Gateway in each Region. Must not overlap the asn-ranges in the policy document."
@@ -46,10 +39,6 @@ variable "transit_gateway_asns" {
 }
 
 # Definition of the spoke VPCs to create in N. Virginia Region.
-#
-# NOTE: these attach to the TRANSIT GATEWAY, not directly to Cloud WAN. `segment`
-# selects which Transit Gateway route table the VPC is associated with, which in turn
-# determines the Cloud WAN segment it reaches through.
 variable "nvirginia_spoke_vpcs" {
   type = map(object({
     segment                 = string
