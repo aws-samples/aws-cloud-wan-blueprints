@@ -4,7 +4,7 @@
 # --- infra/7-attachment_nat/terraform/providers.tf ---
 
 terraform {
-  required_version = ">= 1.3.0"
+  required_version = ">= 1.4.0"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -12,7 +12,7 @@ terraform {
     }
     awscc = {
       source  = "hashicorp/awscc"
-      version = ">= 1.110.0"
+      version = ">= 1.111.0"
     }
   }
 }
@@ -37,4 +37,15 @@ provider "aws" {
 provider "awscc" {
   region = var.aws_regions.ireland
   alias  = "awsccireland"
+}
+
+# Provider definitions for Oregon, AWS Cloud WAN's home Region: the core network's flow logs can only be created there
+provider "aws" {
+  region = var.aws_regions.oregon
+  alias  = "awsoregon"
+}
+
+provider "awscc" {
+  region = var.aws_regions.oregon
+  alias  = "awsccoregon"
 }

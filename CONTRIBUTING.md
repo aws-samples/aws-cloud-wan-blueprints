@@ -57,7 +57,7 @@ Use the versions CI documents when reproducible local parity matters. `cfn-lint`
 |------|----------------------|----------|---------|
 | [`pre-commit`](https://pre-commit.com/#install) | >= 3.5.0 | The hook runner itself | `pip install pre-commit` (or `brew install pre-commit`) |
 | [PyYAML](https://pyyaml.org/) | `6.0.2` | Parse CloudFormation templates in the local `check-policies` hook | `python3 -m pip install "pyyaml==6.0.2"` |
-| [Terraform](https://developer.hashicorp.com/terraform/install) | CI uses `1.9.8`; configs require `>= 1.3.0` | `terraform fmt` / `terraform validate` | Official installer, or `brew install terraform` |
+| [Terraform](https://developer.hashicorp.com/terraform/install) | CI uses `1.9.8`; configs require `>= 1.4.0` | `terraform fmt` / `terraform validate` | Official installer, or `brew install terraform` |
 | [tflint](https://github.com/terraform-linters/tflint) | CI uses `v0.61.0` (AWS ruleset `0.42.0`, pinned in [`.tflint.hcl`](.tflint.hcl)) | Terraform lint (AWS ruleset) | `brew install tflint`, or see the [install docs](https://github.com/terraform-linters/tflint#installation) |
 | [terraform-docs](https://terraform-docs.io/user-guide/installation/) | CI uses `v0.21.0` | Generated-README drift check | `brew install terraform-docs` |
 | [cfn-lint](https://github.com/aws-cloudformation/cfn-lint) | `1.60.1` | CloudFormation lint (standalone use; otherwise auto-installed by pre-commit) | `pip install "cfn-lint==1.60.1"` |

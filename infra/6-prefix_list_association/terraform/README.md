@@ -20,7 +20,7 @@ terraform plan
 terraform apply
 ```
 
-One `apply` is enough. Terraform orders the required steps for you: the core network is created with [`../baseline.json`](../baseline.json), then the prefix list, then the association, and only then is [`../baseline_prefix_list.json`](../baseline\_prefix\_list.json) attached.
+One `apply` is enough. Terraform orders the required steps for you: the core network is created with [`../baseline.json`](../baseline.json), then the prefix list, then the association, and only then is [`../baseline_prefix_list.json`](../baseline\_prefix\_list.json) attached. The core network's [flow logs](../../README.md#flow-logs) are created last, once the prefix list is associated and the policy that uses it is applied: creating them moves the core network to `UPDATING`, and attachments cannot be created while it is.
 
 > **Why two policy documents?** A routing policy matches a prefix list by **alias**, and the alias only exists once the prefix list is associated with the core network. The association needs a core network ID, so the core network must already exist — and AWS Cloud WAN rejects a policy naming an alias it cannot resolve. `var.policy_document` is therefore the policy the core network is created with, and `var.prefix_list_policy_document` is attached afterwards. The `depends_on` in `main.tf` is what enforces the order.
 
@@ -54,8 +54,9 @@ Everything below is generated from the Terraform source by `terraform-docs`. Do 
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.4.0 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.34.0 |
+| <a name="requirement_awscc"></a> [awscc](#requirement\_awscc) | >= 1.111.0 |
 
 ## Modules
 
@@ -65,12 +66,20 @@ No modules.
 
 | Name | Type |
 |------|------|
+| [aws_cloudwatch_log_group.corenetwork_loggroup](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
 | [aws_ec2_managed_prefix_list.prefix_list](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ec2_managed_prefix_list) | resource |
 | [aws_ec2_managed_prefix_list_entry.prefix_list_entry](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ec2_managed_prefix_list_entry) | resource |
+| [aws_iam_role.flow_logs_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role_policy.flow_logs_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_networkmanager_core_network.core_network](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/networkmanager_core_network) | resource |
 | [aws_networkmanager_core_network_policy_attachment.prefix_list_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/networkmanager_core_network_policy_attachment) | resource |
 | [aws_networkmanager_global_network.global_network](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/networkmanager_global_network) | resource |
 | [aws_networkmanager_prefix_list_association.prefix_list_association](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/networkmanager_prefix_list_association) | resource |
+| [awscc_ec2_flow_log.corenetwork_flowlog](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/ec2_flow_log) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.flow_logs_publish](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.flow_logs_trust](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
 
 ## Inputs
 

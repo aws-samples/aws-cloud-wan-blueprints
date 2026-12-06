@@ -22,7 +22,7 @@ terraform plan
 terraform apply
 ```
 
-That deploys the pattern with its working baseline policy, [`../baseline.json`](../baseline.json): the core network and the three VPCs. A VPC whose entry in `nvirginia_vpcs` or `ireland_vpcs` sets `nat_cidr` is attached by the `*_nat` attachment resource, with a NAT rule translating its `cidr_block` to `nat_cidr`; a VPC without `nat_cidr` gets a plain attachment.
+That deploys the pattern with its working baseline policy, [`../baseline.json`](../baseline.json): the core network and the three VPCs. A VPC whose entry in `nvirginia_vpcs` or `ireland_vpcs` sets `nat_cidr` is attached by the `*_nat` attachment resource, with a NAT rule translating its `cidr_block` to `nat_cidr`; a VPC without `nat_cidr` gets a plain attachment. The core network's [flow logs](../../README.md#flow-logs) are created last, once every attachment exists: creating them moves the core network to `UPDATING`, and attachments cannot be created while it is.
 
 The VPN is off by default, because it needs values only you can supply. The customer gateway ASN must not overlap the core network's `asn-ranges`, which the baseline sets to `64520-64525`:
 
@@ -57,9 +57,9 @@ Everything below is generated from the Terraform source by `terraform-docs`. Do 
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.4.0 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.34.0 |
-| <a name="requirement_awscc"></a> [awscc](#requirement\_awscc) | >= 1.110.0 |
+| <a name="requirement_awscc"></a> [awscc](#requirement\_awscc) | >= 1.111.0 |
 
 ## Modules
 
@@ -74,22 +74,30 @@ Everything below is generated from the Terraform source by `terraform-docs`. Do 
 
 | Name | Type |
 |------|------|
+| [aws_cloudwatch_log_group.corenetwork_loggroup](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
 | [aws_customer_gateway.cgw](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/customer_gateway) | resource |
+| [aws_iam_role.flow_logs_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role_policy.flow_logs_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_route.ireland_cwan_route](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route) | resource |
 | [aws_route.nvirginia_cwan_route](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route) | resource |
 | [aws_vpn_connection.vpn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpn_connection) | resource |
+| [awscc_ec2_flow_log.corenetwork_flowlog](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/ec2_flow_log) | resource |
 | [awscc_networkmanager_core_network.core_network](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/networkmanager_core_network) | resource |
 | [awscc_networkmanager_global_network.global_network](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/networkmanager_global_network) | resource |
 | [awscc_networkmanager_site_to_site_vpn_attachment.vpn_attachment](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/networkmanager_site_to_site_vpn_attachment) | resource |
 | [awscc_networkmanager_vpc_attachment.ireland_nat](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/networkmanager_vpc_attachment) | resource |
 | [awscc_networkmanager_vpc_attachment.nvirginia](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/networkmanager_vpc_attachment) | resource |
 | [awscc_networkmanager_vpc_attachment.nvirginia_nat](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs/resources/networkmanager_vpc_attachment) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.flow_logs_publish](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.flow_logs_trust](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_aws_regions"></a> [aws\_regions](#input\_aws\_regions) | AWS Regions to create the environment. Must match the edge-locations in the policy document. | `map(string)` | <pre>{<br/>  "ireland": "eu-west-1",<br/>  "nvirginia": "us-east-1"<br/>}</pre> | no |
+| <a name="input_aws_regions"></a> [aws\_regions](#input\_aws\_regions) | AWS Regions to create the environment. nvirginia and ireland must match the edge-locations in the policy document; oregon is AWS Cloud WAN's home Region, where the core network's flow logs are created. | `map(string)` | <pre>{<br/>  "ireland": "eu-west-1",<br/>  "nvirginia": "us-east-1",<br/>  "oregon": "us-west-2"<br/>}</pre> | no |
 | <a name="input_identifier"></a> [identifier](#input\_identifier) | Project identifier, used as a suffix when naming resources. | `string` | `"overlap"` | no |
 | <a name="input_ireland_vpcs"></a> [ireland\_vpcs](#input\_ireland\_vpcs) | Information about the VPCs to create in eu-west-1. | <pre>map(object({<br/>    segment                 = string<br/>    number_azs              = number<br/>    cidr_block              = string<br/>    nat_cidr                = optional(string)<br/>    workload_subnet_netmask = number<br/>    endpoint_subnet_netmask = number<br/>    cnetwork_subnet_netmask = number<br/>    instance_type           = string<br/>  }))</pre> | <pre>{<br/>  "acquired-b": {<br/>    "cidr_block": "10.10.0.0/16",<br/>    "cnetwork_subnet_netmask": 28,<br/>    "endpoint_subnet_netmask": 28,<br/>    "instance_type": "t2.micro",<br/>    "nat_cidr": "100.65.0.0/16",<br/>    "number_azs": 2,<br/>    "segment": "corporate",<br/>    "workload_subnet_netmask": 28<br/>  }<br/>}</pre> | no |
 | <a name="input_nvirginia_vpcs"></a> [nvirginia\_vpcs](#input\_nvirginia\_vpcs) | Information about the VPCs to create in us-east-1. | <pre>map(object({<br/>    segment                 = string<br/>    number_azs              = number<br/>    cidr_block              = string<br/>    nat_cidr                = optional(string)<br/>    workload_subnet_netmask = number<br/>    endpoint_subnet_netmask = number<br/>    cnetwork_subnet_netmask = number<br/>    instance_type           = string<br/>  }))</pre> | <pre>{<br/>  "acquired-a": {<br/>    "cidr_block": "10.10.0.0/16",<br/>    "cnetwork_subnet_netmask": 28,<br/>    "endpoint_subnet_netmask": 28,<br/>    "instance_type": "t2.micro",<br/>    "nat_cidr": "100.64.0.0/16",<br/>    "number_azs": 2,<br/>    "segment": "corporate",<br/>    "workload_subnet_netmask": 28<br/>  },<br/>  "shared": {<br/>    "cidr_block": "10.0.0.0/16",<br/>    "cnetwork_subnet_netmask": 28,<br/>    "endpoint_subnet_netmask": 28,<br/>    "instance_type": "t2.micro",<br/>    "number_azs": 2,<br/>    "segment": "shared",<br/>    "workload_subnet_netmask": 28<br/>  }<br/>}</pre> | no |

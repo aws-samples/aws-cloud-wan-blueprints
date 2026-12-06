@@ -237,7 +237,7 @@ Where to find what:
 - **Verification.** `list-core-network-routing-information` shows routing state *before*
   routing policies are applied. Use `get-network-routes` to prove a filter, summarization,
   or path preference took effect. To prove the path a flow actually took (segment, edge,
-  network function group), use Cloud WAN Flow Logs, which every CloudFormation pattern turns on.
+  network function group), use Cloud WAN Flow Logs, which every pattern turns on.
 - **The change set and Policy Dry Run.** Creating a policy version validates it server-side and
   changes nothing until executed; a Dry Run on that version then shows which routes it adds,
   removes or changes. For anything going near a real network, recommend both. For a person

@@ -30,6 +30,49 @@ resource "awscc_networkmanager_core_network" "core_network" {
   }]
 }
 
+# ---------- CLOUD WAN FLOW LOGS ----------
+# Flow logs on the whole core network: one subscription covers every attachment, in every Region, including the ones created later.
+
+# The default flow log format omits the 1:1 NAT fields and cannot be extended, so this is the default fields in the default
+# order with $${src-nat-addr} $${dst-nat-addr} added after $${srcaddr} $${dstaddr}. Changing it replaces the flow log.
+locals {
+  flow_log_format = "$${version} $${resource-type} $${account-id} $${core-network-id} $${cwan-attachment-id} $${cwan-pair-attachment-id} $${src-account-id} $${dst-account-id} $${src-vpc-id} $${dst-vpc-id} $${src-subnet-id} $${dst-subnet-id} $${src-eni} $${dst-eni} $${src-az-id} $${dst-az-id} $${srcaddr} $${dstaddr} $${src-nat-addr} $${dst-nat-addr} $${srcport} $${dstport} $${protocol} $${packets} $${bytes} $${start} $${end} $${log-status} $${type} $${tcp-flags} $${flow-direction} $${packets-lost-no-route} $${packets-lost-blackhole} $${packets-lost-mtu-exceeded} $${packets-lost-ttl-expired} $${src-region} $${dst-region} $${src-segment-name} $${dst-segment-name} $${pkt-src-aws-service} $${pkt-dst-aws-service} $${network-function-group-attachment-ids} $${src-attachment-type} $${dst-attachment-type}"
+}
+
+resource "aws_cloudwatch_log_group" "corenetwork_loggroup" {
+  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts log data at rest by default; a customer-managed KMS key is out of scope for a demo.
+  #checkov:skip=CKV_AWS_338:Seven days is enough to test a pattern, and keeps the cost of a forgotten deployment down.
+  provider = aws.awsoregon
+
+  name              = "/aws/cloudwan/flow-logs/${var.identifier}"
+  retention_in_days = 7
+}
+
+resource "awscc_ec2_flow_log" "corenetwork_flowlog" {
+  provider = awscc.awsccoregon
+
+  resource_type               = "CoreNetwork"
+  resource_id                 = awscc_networkmanager_core_network.core_network.core_network_id
+  log_destination_type        = "cloud-watch-logs"
+  log_group_name              = aws_cloudwatch_log_group.corenetwork_loggroup.name
+  deliver_logs_permission_arn = aws_iam_role.flow_logs_role.arn
+  max_aggregation_interval    = 60
+  log_format                  = local.flow_log_format
+
+  tags = [{
+    key   = "Name"
+    value = "flow-logs-${var.identifier}"
+  }]
+
+  depends_on = [
+    aws_iam_role_policy.flow_logs_policy,
+    awscc_networkmanager_vpc_attachment.nvirginia,
+    awscc_networkmanager_vpc_attachment.nvirginia_nat,
+    awscc_networkmanager_vpc_attachment.ireland_nat,
+    awscc_networkmanager_site_to_site_vpn_attachment.vpn_attachment,
+  ]
+}
+
 # ---------- RESOURCES IN N. VIRGINIA ----------
 # VPCs - definition in variables.tf
 module "nvirginia_vpcs" {

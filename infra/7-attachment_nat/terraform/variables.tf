@@ -13,10 +13,11 @@ variable "identifier" {
 # AWS Regions
 variable "aws_regions" {
   type        = map(string)
-  description = "AWS Regions to create the environment. Must match the edge-locations in the policy document."
+  description = "AWS Regions to create the environment. nvirginia and ireland must match the edge-locations in the policy document; oregon is AWS Cloud WAN's home Region, where the core network's flow logs are created."
   default = {
     nvirginia = "us-east-1"
     ireland   = "eu-west-1"
+    oregon    = "us-west-2"
   }
 }
 

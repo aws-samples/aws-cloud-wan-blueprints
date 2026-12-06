@@ -152,7 +152,7 @@ A: No, most patterns deploy in a single AWS account. [`infra/5-multi_account`](.
 
 **Q: Which IaC tool should I use?**
 
-A: Both CloudFormation and Terraform are supported for every infrastructure pattern. The one exception today is the core network's [flow logs](./infra/README.md#flow-logs), which only the CloudFormation patterns deploy until the `aws` or `awscc` provider supports them. Choose based on your organization's preferences and existing tooling. Terraform patterns use the [AWS](https://registry.terraform.io/providers/hashicorp/aws/latest/docs) and [AWSCC](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs) providers, while CloudFormation patterns use native AWS resources.
+A: Both CloudFormation and Terraform are supported for every infrastructure pattern. Choose based on your organization's preferences and existing tooling. Terraform patterns use the [AWS](https://registry.terraform.io/providers/hashicorp/aws/latest/docs) and [AWSCC](https://registry.terraform.io/providers/hashicorp/awscc/latest/docs) providers, while CloudFormation patterns use native AWS resources.
 
 ## Security
 

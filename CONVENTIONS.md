@@ -53,7 +53,7 @@ Rules that apply to both forms:
 
 ```
 infra/<pattern>/                 # a pattern = which ATTACHMENT TYPES exist
-├── terraform/                   # main.tf, variables.tf, outputs.tf, providers.tf,
+├── terraform/                   # main.tf, variables.tf, outputs.tf, providers.tf, iam.tf,
 │                                #   .header.md, README.md (generated)
 ├── cloudformation/              # templates, Makefile, README.md
 │                                #   core_network*.yaml is GENERATED - see section 6
@@ -152,18 +152,18 @@ A single pinned set is applied to every pattern. **Modules are exact-pinned with
 | Dependency | Pin | Form |
 |------------|-----|------|
 | `hashicorp/aws` (provider) | `6.34.0` | `version = ">= 6.34.0"` (floor) |
-| `hashicorp/awscc` (provider) | `1.110.0` | `version = ">= 1.110.0"` (floor) |
+| `hashicorp/awscc` (provider) | `1.111.0` | `version = ">= 1.111.0"` (floor) |
 | `aws-ia/vpc/aws` (module) | `4.7.3` | `version = "= 4.7.3"` (exact) |
 | `aws-ia/cloudwan/aws` (module) | `3.4.0` | `version = "= 3.4.0"` (exact) |
 | `aws-ia/networkfirewall/aws` (module) | `1.0.2` | `version = "= 1.0.2"` (exact) |
-| Terraform core | `1.3.0` | `required_version = ">= 1.3.0"` (floor) |
+| Terraform core | `1.4.0` | `required_version = ">= 1.4.0"` (floor) |
 
 Conventions:
 
 - **Modules → exact pin** with an explicit `=` operator (e.g. `version = "= 4.7.3"`), making the exact-pin intent unambiguous. A bare `version = "3.4.0"` is also an exact pin in Terraform, but the explicit operator states the intent, so use it.
 - **Providers → single floor** (`>= x.y.z`). Raise all patterns to the agreed floor; never lower it.
 - The rule for choosing a value is "highest currently-used stable value, applied uniformly."
-- `required_version = ">= 1.3.0"` is uniform across every `providers.tf`, including child modules.
+- `required_version = ">= 1.4.0"` is uniform across every `providers.tf`, including child modules.
 - Provider **lock files are not committed** (`.terraform.lock.hcl` is gitignored). Because providers are floor-pinned, each `terraform init` resolves the newest matching provider, which is what CI validates against.
 
 ---
